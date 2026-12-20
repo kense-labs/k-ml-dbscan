@@ -2,7 +2,7 @@ namespace ml_dbscan;
 
 import std;
 import math;
-import .internal.core;
+import .internal.ml_dbscan_core;
 
 struct DbscanResult {
     ok:          bool    = false,
@@ -30,7 +30,7 @@ fn density_groups(xs: const f64[:], eps: f64, min_pts: i64) -> DbscanResult {
     for i in 0..n {
         if visited[i] { continue; }
         visited[i] = true;
-        if core::count_neighbors(xs, n, i, eps) < min_pts {
+        if ml_dbscan_core::count_neighbors(xs, n, i, eps) < min_pts {
             out.labels[i] = -1;
             continue;
         }
@@ -50,7 +50,7 @@ fn density_groups(xs: const f64[:], eps: f64, min_pts: i64) -> DbscanResult {
             head += 1;
             if !visited[p] {
                 visited[p] = true;
-                if core::count_neighbors(xs, n, p, eps) >= min_pts {
+                if ml_dbscan_core::count_neighbors(xs, n, p, eps) >= min_pts {
                     for q in 0..n {
                         if !in_queue[q] && abs(xs[p] - xs[q]) <= eps && tail < 16 {
                             queue[tail] = q;
