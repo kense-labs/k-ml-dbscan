@@ -12,49 +12,56 @@ struct DbscanResult {
     labels:      i64[16] = [-1; 16],
 }
 
-fn dbscan_diagnostic(rc: i64) -> const u8[:] {
+inline fn dbscan_diagnostic(rc: i64) -> const u8[:] {
     if rc == 0 { return "ok"; }
     return "invalid sample count (1..16), eps, or min_pts";
 }
 
-fn density_groups(xs: const f64[:], eps: f64, min_pts: i64) -> DbscanResult {
+inline fn density_groups(xs: const f64[:], eps: f64, min_pts: i64) -> DbscanResult {
     let n = xs.len;
     if n < 1 || n > 16 || eps <= 0.0 || min_pts < 1 {
         return DbscanResult { ok: false, rc: 1, .. };
     }
+    var lx: f64[16] = [0.0; 16];
+    for i in 0..n { lx[i & 15] = xs[i]; }
     var out = DbscanResult { ok: true, rc: 0, .. };
     var visited:  bool[16] = [false; 16];
     var in_queue: bool[16] = [false; 16];
     var queue:    i64[16]  = [0; 16];
     var cid:      i64      = 0;
     for i in 0..n {
-        if visited[i] { continue; }
-        visited[i] = true;
-        if ml_dbscan_core::count_neighbors(xs, n, i, eps) < min_pts {
-            out.labels[i] = -1;
+        let ii = i & 15;
+        if visited[ii] { continue; }
+        visited[ii] = true;
+        if ml_dbscan_core::count_neighbors(lx, n, ii, eps) < min_pts {
+            out.labels[ii] = -1;
             continue;
         }
-        out.labels[i] = cid;
-        in_queue[i] = true;
+        out.labels[ii] = cid;
+        in_queue[ii] = true;
         var head: i64 = 0;
         var tail: i64 = 0;
+        let xi = lx[ii];
         for j in 0..n {
-            if j != i && !in_queue[j] && abs(xs[i] - xs[j]) <= eps {
-                queue[tail] = j;
-                in_queue[j] = true;
+            let jj = j & 15;
+            if jj != ii && !in_queue[jj] && abs(xi - lx[jj]) <= eps {
+                queue[tail & 15] = jj;
+                in_queue[jj] = true;
                 tail += 1;
             }
         }
         while head < tail {
-            let p = queue[head];
+            let p = queue[head & 15] & 15;
             head += 1;
             if !visited[p] {
                 visited[p] = true;
-                if ml_dbscan_core::count_neighbors(xs, n, p, eps) >= min_pts {
+                if ml_dbscan_core::count_neighbors(lx, n, p, eps) >= min_pts {
+                    let xp = lx[p];
                     for q in 0..n {
-                        if !in_queue[q] && abs(xs[p] - xs[q]) <= eps && tail < 16 {
-                            queue[tail] = q;
-                            in_queue[q] = true;
+                        let qq = q & 15;
+                        if !in_queue[qq] && abs(xp - lx[qq]) <= eps && tail < 16 {
+                            queue[tail & 15] = qq;
+                            in_queue[qq] = true;
                             tail += 1;
                         }
                     }
